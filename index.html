@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="nl" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Botenrace Spel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            box-sizing: border-box;
+        }
+        
+        .boat {
+            transition: transform 0.5s ease-in-out;
+            animation: boat-bob 2s ease-in-out infinite;
+        }
+        
+        .water-wave {
+            background: linear-gradient(to bottom, #87CEEB 0%, #4682B4 50%, #1e3a8a 100%);
+            position: relative;
+            overflow: visible;
+            animation: water-shimmer 4s ease-in-out infinite;
+        }
+        
+        @keyframes water-shimmer {
+            0% { 
+                background: linear-gradient(to bottom, #87CEEB 0%, #4682B4 50%, #1e3a8a 100%);
+            }
+            10% { 
+                background: linear-gradient(to bottom, #87CEEB 0%, #4A8BC2 50%, #1e3d92 100%);
+            }
+            20% { 
+                background: linear-gradient(to bottom, #87CEEB 0%, #4F94CD 50%, #1e40af 100%);
+            }
+            30% { 
+                background: linear-gradient(to bottom, #87CEEB 0%, #539BD1 50%, #1f43b8 100%);
+            }
+            40% { 
+                background: linear-gradient(to bottom, #87CEEB 0%, #57A2D4 50%, #2047c1 100%);
+            }
+            50% { 
+                background: linear-gradient(to bottom, #87CEEB 0%, #5B9BD5 50%, #2563eb 100%);
+            }
+            60% { 
+                background: linear-gradient(to bottom, #87CEEB 0%, #57A2D4 50%, #2047c1 100%);
+            }
+            70% { 
+                background: linear-gradient(to bottom, #87CEEB 0%, #539BD1 50%, #1f43b8 100%);
+            }
+            80% { 
+                background: linear-gradient(to bottom, #87CEEB 0%, #4F94CD 50%, #1e40af 100%);
+            }
+            90% { 
+                background: linear-gradient(to bottom, #87CEEB 0%, #4A8BC2 50%, #1e3d92 100%);
+            }
+            100% { 
+                background: linear-gradient(to bottom, #87CEEB 0%, #4682B4 50%, #1e3a8a 100%);
+            }
+        }
+        
+        @keyframes boat-bob {
+            0%, 100% { transform: translateY(-50%) rotate(-1deg); }
+            50% { transform: translateY(-60%) rotate(1deg); }
+        }
+        
+        .buoy {
+            position: absolute;
+            font-size: 10px;
+            animation: buoy-float 3s ease-in-out infinite;
+            z-index: 10;
+        }
+        
+        @keyframes buoy-float {
+            0%, 100% { transform: rotate(-5deg); }
+            50% { transform: rotate(5deg); }
+        }
+        
+        .finish-line {
+            background: repeating-linear-gradient(
+                45deg,
+                #000,
+                #000 10px,
+                #fff 10px,
+                #fff 20px
+            );
+        }
+        
+        .firework {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            border-radius: 50%;
+            animation: firework 1s ease-out forwards;
+        }
+        
+        @keyframes firework {
+            0% {
+                transform: scale(0);
+                opacity: 1;
+            }
+            50% {
+                transform: scale(1);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(1.5);
+                opacity: 0;
+            }
+        }
+        
+        .firework-container {
+            position: relative;
+            width: 100%;
+            height: 200px;
+            overflow: hidden;
+        }
+        
+        .winner-popup {
+            backdrop-filter: blur(10px);
+            background: rgba(0, 0, 0, 0.8);
+        }
+        
+        .clickable-track {
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .clickable-track:hover {
+            filter: brightness(1.1);
+            transform: scale(1.01);
+        }
+    </style>
+</head>
+<body class="h-full bg-gradient-to-b from-sky-200 to-blue-300 overflow-hidden">
+    
+    <!-- Start Screen -->
+    <div id="startScreen" class="h-full flex items-center justify-center p-6">
+        <div class="bg-white/95 backdrop-blur-sm rounded-2xl shadow-2xl p-8 max-w-4xl w-full max-h-full overflow-y-auto">
+            <div class="text-center mb-8">
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">🌍 Taal / Language / Langue / Sprache</label>
+                    <select id="languageSelect" class="mx-auto px-4 py-2 border border-gray-300 rounded-lg bg-white">
+                        <option value="nl">🇳🇱 Nederlands</option>
+                        <option value="en">🇬🇧 English</option>
+                        <option value="fr">🇫🇷 Français</option>
+                        <option value="de">🇩🇪 Deutsch</option>
+                    </select>
+                </div>
+                <h1 id="mainTitle" class="text-5xl font-bold text-blue-900 mb-4">🚤 Botenrace Spel 🚤</h1>
+                <p id="mainSubtitle" class="text-gray-600 text-lg">Stel je race in en laat de studenten racen!</p>
+                <p class="text-sm text-gray-500 mt-2">Gemaakt door Dhr. Hermans</p>
+            </div>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Student Names Section -->
+                <div class="space-y-4">
+                    <h2 id="studentsTitle" class="text-2xl font-bold text-gray-800 mb-4">👥 Studentennamen</h2>
+                    
+                    <div>
+                        <label for="startStudentNames" id="studentsLabel" class="block text-sm font-medium text-gray-700 mb-2">
+                            Plak hier je klassenlijst (één naam per regel):
+                        </label>
+                        <textarea 
+                            id="startStudentNames" 
+                            rows="8" 
+                            class="w-full p-3 border border-gray-300 rounded-lg text-sm"
+                            placeholder="Emma de Vries&#10;Liam van der Berg&#10;Sophie Janssen&#10;Noah Bakker&#10;Mila Visser&#10;Lucas de Jong&#10;..."
+                        ></textarea>
+                    </div>
+                    
+                    <div class="border-t pt-4">
+                        <div class="flex gap-2">
+                            <button id="startClearStudents" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded font-medium">
+                                🗑️ <span id="clearAllText">Wis Alles</span>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div id="studentCount" class="text-sm text-gray-600 font-medium">
+                        Geen studenten toegevoegd
+                    </div>
+                </div>
+                
+                <!-- Race Settings Section -->
+                <div class="space-y-6">
+                    <h2 id="settingsTitle" class="text-2xl font-bold text-gray-800 mb-4">⚙️ Race Instellingen</h2>
+                    
+                    <div class="space-y-6">
+                        <div>
+                            <label for="startNumBoats" id="boatsLabel" class="block text-lg font-medium text-gray-700 mb-3">
+                                Aantal boten in de race (2-20)
+                            </label>
+                            <input type="range" id="startNumBoats" min="2" max="20" value="4" class="w-full h-2 bg-gray-200 rounded-lg">
+                            <div class="text-center mt-2">
+                                <span id="startBoatsValue" class="text-2xl font-bold text-blue-600">4</span>
+                                <span id="boatsText" class="text-gray-600"> boten</span>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label for="startFinishDistance" id="distanceLabel" class="block text-lg font-medium text-gray-700 mb-3">
+                                Afstand tot finish (1-50 stappen)
+                            </label>
+                            <input type="range" id="startFinishDistance" min="1" max="50" value="20" class="w-full h-2 bg-gray-200 rounded-lg">
+                            <div class="text-center mt-2">
+                                <span id="startFinishValue" class="text-2xl font-bold text-blue-600">20</span>
+                                <span id="stepsText" class="text-gray-600"> stappen</span>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label id="controlModeLabel" class="block text-lg font-medium text-gray-700 mb-3">
+                                Besturingsmodus
+                            </label>
+                            <div class="space-y-3">
+                                <label class="flex items-center p-3 border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50">
+                                    <input type="radio" name="controlMode" value="direct" class="mr-3" checked>
+                                    <div>
+                                        <div id="directClickTitle" class="font-medium text-gray-900">🖱️ Direct klikken</div>
+                                        <div id="directClickDesc" class="text-sm text-gray-600">Klik direct op de waterbanen om boten te bewegen</div>
+                                    </div>
+                                </label>
+                                <label class="flex items-center p-3 border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50">
+                                    <input type="radio" name="controlMode" value="buttons" class="mr-3">
+                                    <div>
+                                        <div id="buttonsTitle" class="font-medium text-gray-900">🎮 Knoppen onderaan</div>
+                                        <div id="buttonsDesc" class="text-sm text-gray-600">Gebruik knoppen onderaan om boten te besturen</div>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-blue-50 p-4 rounded-lg">
+                            <h3 id="rulesTitle" class="font-medium text-blue-900 mb-2">📋 Race Regels:</h3>
+                            <ul class="text-sm text-blue-800 space-y-1">
+                                <li id="rule1">• Elke klik laat een boot 1 stap vooruit gaan</li>
+                                <li id="rule2">• Eerste boot bij de finish wint!</li>
+                                <li id="rule3">• Kies tussen direct klikken of knoppen onderaan</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="text-center mt-8">
+                <button id="startRaceBtn" class="bg-green-600 hover:bg-green-700 text-white px-12 py-4 rounded-xl font-bold text-xl transition-all transform hover:scale-105 shadow-lg">
+                    🏁 <span id="startRaceText">Start de Race!</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Race Screen -->
+    <div id="raceScreen" class="h-full flex-col hidden">
+        <!-- Race Track Area -->
+        <div class="flex-1 bg-white/90 backdrop-blur-sm p-4 overflow-y-auto">
+            <div class="text-center mb-4">
+                <h1 id="raceTitle" class="text-3xl font-bold text-blue-900">🚤 Botenrace in volle gang! 🚤</h1>
+                <p id="raceInstructions" class="text-gray-600 mt-2">Klik op de waterbanen of gebruik de knoppen om boten vooruit te laten gaan!</p>
+            </div>
+            
+            <div id="raceTrack" class="space-y-2 mb-6">
+                <!-- Race tracks will be generated here -->
+            </div>
+        </div>
+
+        <!-- Bottom Boat Buttons -->
+        <div id="boatButtonsSection" class="bg-white/90 backdrop-blur-sm p-4 shadow-lg hidden">
+            <p id="buttonInstructions" class="text-center text-gray-600 mb-3 text-sm">Klik op een boot om deze 1 stap vooruit te laten gaan!</p>
+            <div id="raceBoatButtons" class="flex flex-wrap justify-center gap-2 max-h-32 overflow-y-auto">
+                <!-- Boot knoppen worden hier gegenereerd -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Winner Popup -->
+    <div id="winnerPopup" class="fixed inset-0 winner-popup flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full mx-4 text-center relative overflow-hidden">
+            <div class="firework-container absolute inset-0">
+                <!-- Fireworks will be generated here -->
+            </div>
+            
+            <div class="relative z-10">
+                <h2 id="winnerTitle" class="text-4xl font-bold text-yellow-600 mb-4">🏆 WINNAAR! 🏆</h2>
+                <div id="winnerContent" class="mb-6">
+                    <!-- Winner content will be inserted here -->
+                </div>
+                <button id="backToStartBtn" class="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-xl font-bold text-lg transition-all transform hover:scale-105">
+                    🔄 <span id="newRaceText">Nieuwe Race</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class BoatRace {
+            constructor() {
+                this.defaultBoats = [
+                    { name: 'Rode Boot', emoji: '🚤', color: 'bg-red-500', position: 0 },
+                    { name: 'Blauwe Boot', emoji: '⛵', color: 'bg-blue-500', position: 0 },
+                    { name: 'Groene Boot', emoji: '🛥️', color: 'bg-green-500', position: 0 },
+                    { name: 'Gele Boot', emoji: '🚢', color: 'bg-yellow-500', position: 0 },
+                    { name: 'Paarse Boot', emoji: '🛶', color: 'bg-purple-500', position: 0 },
+                    { name: 'Oranje Boot', emoji: '⛴️', color: 'bg-orange-500', position: 0 },
+                    { name: 'Roze Boot', emoji: '🚤', color: 'bg-pink-500', position: 0 },
+                    { name: 'Indigo Boot', emoji: '⛵', color: 'bg-indigo-500', position: 0 },
+                    { name: 'Teal Boot', emoji: '🛥️', color: 'bg-teal-500', position: 0 },
+                    { name: 'Lime Boot', emoji: '🚢', color: 'bg-lime-500', position: 0 },
+                    { name: 'Cyan Boot', emoji: '🛶', color: 'bg-cyan-500', position: 0 },
+                    { name: 'Amber Boot', emoji: '⛴️', color: 'bg-amber-500', position: 0 },
+                    { name: 'Emerald Boot', emoji: '🚤', color: 'bg-emerald-500', position: 0 },
+                    { name: 'Violet Boot', emoji: '⛵', color: 'bg-violet-500', position: 0 },
+                    { name: 'Fuchsia Boot', emoji: '🛥️', color: 'bg-fuchsia-500', position: 0 },
+                    { name: 'Rose Boot', emoji: '🚢', color: 'bg-rose-500', position: 0 },
+                    { name: 'Sky Boot', emoji: '🛶', color: 'bg-sky-500', position: 0 },
+                    { name: 'Slate Boot', emoji: '⛴️', color: 'bg-slate-500', position: 0 },
+                    { name: 'Zinc Boot', emoji: '🚤', color: 'bg-zinc-500', position: 0 },
+                    { name: 'Stone Boot', emoji: '⛵', color: 'bg-stone-500', position: 0 }
+                ];
+                
+                this.studentNames = [];
+                this.boats = [];
+                this.finishDistance = 20;
+                this.controlMode = 'direct';
+                this.raceFinished = false;
+                this.currentLanguage = 'nl';
+                
+                this.translations = {
+                    nl: {
+                        mainTitle: '🚤 Botenrace Spel 🚤',
+                        mainSubtitle: 'Stel je race in en laat de studenten racen!',
+                        studentsTitle: '👥 Studentennamen',
+                        studentsLabel: 'Plak hier je klassenlijst (één naam per regel):',
+                        studentsPlaceholder: 'Emma de Vries\nLiam van der Berg\nSophie Janssen\nNoah Bakker\nMila Visser\nLucas de Jong\n...',
+                        clearAllText: 'Wis Alles',
+                        noStudents: 'Geen studenten toegevoegd',
+                        studentsAdded: 'student toegevoegd',
+                        studentsAddedPlural: 'studenten toegevoegd',
+                        settingsTitle: '⚙️ Race Instellingen',
+                        boatsLabel: 'Aantal boten in de race (2-20)',
+                        boatsText: ' boten',
+                        distanceLabel: 'Afstand tot finish (1-50 stappen)',
+                        stepsText: ' stappen',
+                        controlModeLabel: 'Besturingsmodus',
+                        directClickTitle: '🖱️ Direct klikken',
+                        directClickDesc: 'Klik direct op de waterbanen om boten te bewegen',
+                        buttonsTitle: '🎮 Knoppen onderaan',
+                        buttonsDesc: 'Gebruik knoppen onderaan om boten te besturen',
+                        rulesTitle: '📋 Race Regels:',
+                        rule1: '• Elke klik laat een boot 1 stap vooruit gaan',
+                        rule2: '• Eerste boot bij de finish wint!',
+                        rule3: '• Kies tussen direct klikken of knoppen onderaan',
+                        startRaceText: 'Start de Race!',
+                        raceTitle: '🚤 Botenrace in volle gang! 🚤',
+                        raceInstructions: 'Klik op de waterbanen of gebruik de knoppen om boten vooruit te laten gaan!',
+                        buttonInstructions: 'Klik op een boot om deze 1 stap vooruit te laten gaan!',
+                        winnerTitle: '🏆 WINNAAR! 🏆',
+                        hasWon: 'heeft de race gewonnen!',
+                        congratulations: '🎉 Gefeliciteerd! 🎉',
+                        newRaceText: 'Nieuwe Race',
+                        position: 'Positie:',
+                        start: 'START',
+                        finish: 'FINISH',
+                        defaultBoatNames: ['Rode Boot', 'Blauwe Boot', 'Groene Boot', 'Gele Boot', 'Paarse Boot', 'Oranje Boot', 'Roze Boot', 'Indigo Boot', 'Teal Boot', 'Lime Boot', 'Cyan Boot', 'Amber Boot', 'Emerald Boot', 'Violet Boot', 'Fuchsia Boot', 'Rose Boot', 'Sky Boot', 'Slate Boot', 'Zinc Boot', 'Stone Boot']
+                    },
+                    en: {
+                        mainTitle: '🚤 Boat Race Game 🚤',
+                        mainSubtitle: 'Set up your race and let the students compete!',
+                        studentsTitle: '👥 Student Names',
+                        studentsLabel: 'Paste your class list here (one name per line):',
+                        studentsPlaceholder: 'Emma Johnson\nLiam Smith\nSophie Brown\nNoah Davis\nMila Wilson\nLucas Miller\n...',
+                        clearAllText: 'Clear All',
+                        noStudents: 'No students added',
+                        studentsAdded: 'student added',
+                        studentsAddedPlural: 'students added',
+                        settingsTitle: '⚙️ Race Settings',
+                        boatsLabel: 'Number of boats in the race (2-20)',
+                        boatsText: ' boats',
+                        distanceLabel: 'Distance to finish (1-50 steps)',
+                        stepsText: ' steps',
+                        controlModeLabel: 'Control Mode',
+                        directClickTitle: '🖱️ Direct Click',
+                        directClickDesc: 'Click directly on the water lanes to move boats',
+                        buttonsTitle: '🎮 Bottom Buttons',
+                        buttonsDesc: 'Use buttons at the bottom to control boats',
+                        rulesTitle: '📋 Race Rules:',
+                        rule1: '• Each click moves a boat 1 step forward',
+                        rule2: '• First boat to the finish wins!',
+                        rule3: '• Choose between direct clicking or bottom buttons',
+                        startRaceText: 'Start the Race!',
+                        raceTitle: '🚤 Boat Race in Progress! 🚤',
+                        raceInstructions: 'Click on the water lanes or use the buttons to move boats forward!',
+                        buttonInstructions: 'Click on a boat to move it 1 step forward!',
+                        winnerTitle: '🏆 WINNER! 🏆',
+                        hasWon: 'has won the race!',
+                        congratulations: '🎉 Congratulations! 🎉',
+                        newRaceText: 'New Race',
+                        position: 'Position:',
+                        start: 'START',
+                        finish: 'FINISH',
+                        defaultBoatNames: ['Red Boat', 'Blue Boat', 'Green Boat', 'Yellow Boat', 'Purple Boat', 'Orange Boat', 'Pink Boat', 'Indigo Boat', 'Teal Boat', 'Lime Boat', 'Cyan Boat', 'Amber Boat', 'Emerald Boat', 'Violet Boat', 'Fuchsia Boat', 'Rose Boat', 'Sky Boat', 'Slate Boat', 'Zinc Boat', 'Stone Boat']
+                    },
+                    fr: {
+                        mainTitle: '🚤 Jeu de Course de Bateaux 🚤',
+                        mainSubtitle: 'Configurez votre course et laissez les étudiants concourir!',
+                        studentsTitle: '👥 Noms des Étudiants',
+                        studentsLabel: 'Collez votre liste de classe ici (un nom par ligne):',
+                        studentsPlaceholder: 'Emma Dubois\nLiam Martin\nSophie Bernard\nNoah Petit\nMila Durand\nLucas Moreau\n...',
+                        clearAllText: 'Tout Effacer',
+                        noStudents: 'Aucun étudiant ajouté',
+                        studentsAdded: 'étudiant ajouté',
+                        studentsAddedPlural: 'étudiants ajoutés',
+                        settingsTitle: '⚙️ Paramètres de Course',
+                        boatsLabel: 'Nombre de bateaux dans la course (2-20)',
+                        boatsText: ' bateaux',
+                        distanceLabel: 'Distance jusqu\'à l\'arrivée (1-50 étapes)',
+                        stepsText: ' étapes',
+                        controlModeLabel: 'Mode de Contrôle',
+                        directClickTitle: '🖱️ Clic Direct',
+                        directClickDesc: 'Cliquez directement sur les voies d\'eau pour déplacer les bateaux',
+                        buttonsTitle: '🎮 Boutons en Bas',
+                        buttonsDesc: 'Utilisez les boutons en bas pour contrôler les bateaux',
+                        rulesTitle: '📋 Règles de Course:',
+                        rule1: '• Chaque clic fait avancer un bateau d\'1 étape',
+                        rule2: '• Le premier bateau à l\'arrivée gagne!',
+                        rule3: '• Choisissez entre clic direct ou boutons en bas',
+                        startRaceText: 'Commencer la Course!',
+                        raceTitle: '🚤 Course de Bateaux en Cours! 🚤',
+                        raceInstructions: 'Cliquez sur les voies d\'eau ou utilisez les boutons pour faire avancer les bateaux!',
+                        buttonInstructions: 'Cliquez sur un bateau pour le faire avancer d\'1 étape!',
+                        winnerTitle: '🏆 GAGNANT! 🏆',
+                        hasWon: 'a gagné la course!',
+                        congratulations: '🎉 Félicitations! 🎉',
+                        newRaceText: 'Nouvelle Course',
+                        position: 'Position:',
+                        start: 'DÉPART',
+                        finish: 'ARRIVÉE',
+                        defaultBoatNames: ['Bateau Rouge', 'Bateau Bleu', 'Bateau Vert', 'Bateau Jaune', 'Bateau Violet', 'Bateau Orange', 'Bateau Rose', 'Bateau Indigo', 'Bateau Sarcelle', 'Bateau Citron', 'Bateau Cyan', 'Bateau Ambre', 'Bateau Émeraude', 'Bateau Violet', 'Bateau Fuchsia', 'Bateau Rose', 'Bateau Ciel', 'Bateau Ardoise', 'Bateau Zinc', 'Bateau Pierre']
+                    },
+                    de: {
+                        mainTitle: '🚤 Bootsrennen Spiel 🚤',
+                        mainSubtitle: 'Richten Sie Ihr Rennen ein und lassen Sie die Schüler antreten!',
+                        studentsTitle: '👥 Schülernamen',
+                        studentsLabel: 'Fügen Sie hier Ihre Klassenliste ein (ein Name pro Zeile):',
+                        studentsPlaceholder: 'Emma Müller\nLiam Schmidt\nSophie Weber\nNoah Fischer\nMila Wagner\nLucas Becker\n...',
+                        clearAllText: 'Alles Löschen',
+                        noStudents: 'Keine Schüler hinzugefügt',
+                        studentsAdded: 'Schüler hinzugefügt',
+                        studentsAddedPlural: 'Schüler hinzugefügt',
+                        settingsTitle: '⚙️ Renneinstellungen',
+                        boatsLabel: 'Anzahl der Boote im Rennen (2-20)',
+                        boatsText: ' Boote',
+                        distanceLabel: 'Entfernung zum Ziel (1-50 Schritte)',
+                        stepsText: ' Schritte',
+                        controlModeLabel: 'Steuerungsmodus',
+                        directClickTitle: '🖱️ Direktes Klicken',
+                        directClickDesc: 'Klicken Sie direkt auf die Wasserbahnen, um Boote zu bewegen',
+                        buttonsTitle: '🎮 Schaltflächen Unten',
+                        buttonsDesc: 'Verwenden Sie die Schaltflächen unten, um Boote zu steuern',
+                        rulesTitle: '📋 Rennregeln:',
+                        rule1: '• Jeder Klick bewegt ein Boot 1 Schritt vorwärts',
+                        rule2: '• Das erste Boot am Ziel gewinnt!',
+                        rule3: '• Wählen Sie zwischen direktem Klicken oder unteren Schaltflächen',
+                        startRaceText: 'Rennen Starten!',
+                        raceTitle: '🚤 Bootsrennen im Gange! 🚤',
+                        raceInstructions: 'Klicken Sie auf die Wasserbahnen oder verwenden Sie die Schaltflächen, um Boote vorwärts zu bewegen!',
+                        buttonInstructions: 'Klicken Sie auf ein Boot, um es 1 Schritt vorwärts zu bewegen!',
+                        winnerTitle: '🏆 GEWINNER! 🏆',
+                        hasWon: 'hat das Rennen gewonnen!',
+                        congratulations: '🎉 Herzlichen Glückwunsch! 🎉',
+                        newRaceText: 'Neues Rennen',
+                        position: 'Position:',
+                        start: 'START',
+                        finish: 'ZIEL',
+                        defaultBoatNames: ['Rotes Boot', 'Blaues Boot', 'Grünes Boot', 'Gelbes Boot', 'Lila Boot', 'Oranges Boot', 'Rosa Boot', 'Indigo Boot', 'Türkises Boot', 'Limetten Boot', 'Cyan Boot', 'Bernstein Boot', 'Smaragd Boot', 'Violettes Boot', 'Fuchsia Boot', 'Rosen Boot', 'Himmel Boot', 'Schiefer Boot', 'Zink Boot', 'Stein Boot']
+                    }
+                };
+                
+                this.initializeElements();
+                this.setupEventListeners();
+                this.updateLanguage();
+            }
+            
+            initializeElements() {
+                // Screens
+                this.startScreen = document.getElementById('startScreen');
+                this.raceScreen = document.getElementById('raceScreen');
+                this.winnerPopup = document.getElementById('winnerPopup');
+                
+                // Language selector
+                this.languageSelect = document.getElementById('languageSelect');
+                
+                // Start screen elements
+                this.startStudentNames = document.getElementById('startStudentNames');
+                this.startClearStudents = document.getElementById('startClearStudents');
+                this.studentCount = document.getElementById('studentCount');
+                
+                this.startNumBoats = document.getElementById('startNumBoats');
+                this.startBoatsValue = document.getElementById('startBoatsValue');
+                this.startFinishDistance = document.getElementById('startFinishDistance');
+                this.startFinishValue = document.getElementById('startFinishValue');
+                this.startRaceBtn = document.getElementById('startRaceBtn');
+                
+                // Race screen elements
+                this.raceTrack = document.getElementById('raceTrack');
+                this.raceBoatButtons = document.getElementById('raceBoatButtons');
+                this.boatButtonsSection = document.getElementById('boatButtonsSection');
+                this.raceInstructions = document.getElementById('raceInstructions');
+                
+                // Winner popup elements
+                this.winnerContent = document.getElementById('winnerContent');
+                this.backToStartBtn = document.getElementById('backToStartBtn');
+            }
+            
+            setupEventListeners() {
+                // Language selector
+                this.languageSelect.addEventListener('change', (e) => {
+                    this.currentLanguage = e.target.value;
+                    this.updateLanguage();
+                });
+                
+                // Start screen student management - auto update on typing
+                this.startStudentNames.addEventListener('input', () => {
+                    this.updateStudentNames();
+                });
+                
+                this.startClearStudents.addEventListener('click', () => {
+                    this.studentNames = [];
+                    this.startStudentNames.value = '';
+                    this.updateStudentCount();
+                });
+                
+                // Start screen settings
+                this.startNumBoats.addEventListener('input', (e) => {
+                    this.startBoatsValue.textContent = e.target.value;
+                });
+                
+                this.startFinishDistance.addEventListener('input', (e) => {
+                    this.startFinishValue.textContent = e.target.value;
+                });
+                
+                this.startRaceBtn.addEventListener('click', () => {
+                    this.startRace();
+                });
+                
+                // Winner popup
+                this.backToStartBtn.addEventListener('click', () => {
+                    this.backToStart();
+                });
+            }
+            
+            updateLanguage() {
+                const t = this.translations[this.currentLanguage];
+                
+                // Update all text elements
+                document.getElementById('mainTitle').textContent = t.mainTitle;
+                document.getElementById('mainSubtitle').textContent = t.mainSubtitle;
+                document.getElementById('studentsTitle').textContent = t.studentsTitle;
+                document.getElementById('studentsLabel').textContent = t.studentsLabel;
+                document.getElementById('startStudentNames').placeholder = t.studentsPlaceholder;
+                document.getElementById('clearAllText').textContent = t.clearAllText;
+                document.getElementById('settingsTitle').textContent = t.settingsTitle;
+                document.getElementById('boatsLabel').textContent = t.boatsLabel;
+                document.getElementById('boatsText').textContent = t.boatsText;
+                document.getElementById('distanceLabel').textContent = t.distanceLabel;
+                document.getElementById('stepsText').textContent = t.stepsText;
+                document.getElementById('controlModeLabel').textContent = t.controlModeLabel;
+                document.getElementById('directClickTitle').textContent = t.directClickTitle;
+                document.getElementById('directClickDesc').textContent = t.directClickDesc;
+                document.getElementById('buttonsTitle').textContent = t.buttonsTitle;
+                document.getElementById('buttonsDesc').textContent = t.buttonsDesc;
+                document.getElementById('rulesTitle').textContent = t.rulesTitle;
+                document.getElementById('rule1').textContent = t.rule1;
+                document.getElementById('rule2').textContent = t.rule2;
+                document.getElementById('rule3').textContent = t.rule3;
+                document.getElementById('startRaceText').textContent = t.startRaceText;
+                document.getElementById('raceTitle').textContent = t.raceTitle;
+                document.getElementById('raceInstructions').textContent = t.raceInstructions;
+                document.getElementById('buttonInstructions').textContent = t.buttonInstructions;
+                document.getElementById('winnerTitle').textContent = t.winnerTitle;
+                document.getElementById('newRaceText').textContent = t.newRaceText;
+                
+                // Update default boat names
+                this.defaultBoats = this.defaultBoats.map((boat, index) => ({
+                    ...boat,
+                    name: t.defaultBoatNames[index] || boat.name
+                }));
+                
+                // Update student count
+                this.updateStudentCount();
+                
+                // Update HTML lang attribute
+                document.documentElement.lang = this.currentLanguage;
+            }
+            
+            updateStudentNames() {
+                const names = this.startStudentNames.value
+                    .split('\n')
+                    .map(name => name.trim())
+                    .filter(name => name.length > 0);
+                
+                this.studentNames = names;
+                this.updateStudentCount();
+                
+                // Auto-update boat count to match number of students
+                if (names.length > 0 && names.length <= 20) {
+                    this.startNumBoats.value = names.length;
+                    this.startBoatsValue.textContent = names.length;
+                }
+            }
+            
+            updateStudentCount() {
+                const t = this.translations[this.currentLanguage];
+                if (this.studentNames.length === 0) {
+                    this.studentCount.textContent = t.noStudents;
+                } else {
+                    const studentsText = this.studentNames.length === 1 ? t.studentsAdded : t.studentsAddedPlural;
+                    this.studentCount.textContent = `${this.studentNames.length} ${studentsText}`;
+                }
+            }
+            
+            startRace() {
+                const numBoats = parseInt(this.startNumBoats.value);
+                this.finishDistance = parseInt(this.startFinishDistance.value);
+                this.controlMode = document.querySelector('input[name="controlMode"]:checked').value;
+                this.raceFinished = false;
+                
+                // Create boats
+                this.boats = [];
+                for (let i = 0; i < numBoats; i++) {
+                    const defaultBoat = this.defaultBoats[i % this.defaultBoats.length];
+                    const boat = {
+                        ...defaultBoat,
+                        position: 0
+                    };
+                    
+                    // Use student name if available
+                    if (i < this.studentNames.length) {
+                        boat.name = this.studentNames[i];
+                    }
+                    
+                    this.boats.push(boat);
+                }
+                
+                // Switch to race screen
+                this.startScreen.classList.add('hidden');
+                this.raceScreen.classList.remove('hidden');
+                this.raceScreen.classList.add('flex');
+                
+                this.createRaceTrack();
+                this.setupControlMode();
+            }
+            
+            setupControlMode() {
+                if (this.controlMode === 'direct') {
+                    this.boatButtonsSection.classList.add('hidden');
+                } else {
+                    this.boatButtonsSection.classList.remove('hidden');
+                    this.createBoatButtons();
+                }
+            }
+            
+            createBoatButtons() {
+                this.raceBoatButtons.innerHTML = '';
+                
+                this.boats.forEach((boat, index) => {
+                    const button = document.createElement('button');
+                    button.className = `${boat.color} hover:opacity-80 text-white px-3 py-2 rounded-lg font-medium transition-all transform hover:scale-105 flex items-center gap-2 text-sm`;
+                    button.innerHTML = `<span class="text-xl">${boat.emoji}</span> ${boat.name}`;
+                    button.addEventListener('click', () => this.moveBoat(index));
+                    this.raceBoatButtons.appendChild(button);
+                });
+            }
+            
+            createRaceTrack() {
+                const t = this.translations[this.currentLanguage];
+                this.raceTrack.innerHTML = '';
+                
+                this.boats.forEach((boat, index) => {
+                    const trackDiv = document.createElement('div');
+                    trackDiv.className = 'relative';
+                    
+                    // Create buoys HTML
+                    let buoysHTML = '';
+                    for (let step = 8; step < this.finishDistance; step += 8) {
+                        const buoyPosition = (step / this.finishDistance) * 85;
+                        buoysHTML += `<div class="buoy absolute" style="left: ${buoyPosition}%; top: 2%;">🔴</div>`;
+                        buoysHTML += `<div class="buoy absolute" style="left: ${buoyPosition}%; bottom: 2%;">🔴</div>`;
+                    }
+                    
+                    const clickableClass = this.controlMode === 'direct' ? 'clickable-track' : '';
+                    const clickHandler = this.controlMode === 'direct' ? `onclick="window.boatRace.moveBoat(${index})"` : '';
+                    
+                    trackDiv.innerHTML = `
+                        <div class="flex items-center mb-1">
+                            <span class="w-32 text-sm font-medium text-gray-700 truncate">${boat.name}</span>
+                            <span class="ml-2 text-sm text-gray-500">${t.position} <span id="pos-${index}">0</span>/${this.finishDistance}</span>
+                        </div>
+                        <div class="relative h-14 water-wave rounded-lg overflow-visible ${clickableClass}" ${clickHandler}>
+                            <div class="absolute right-0 top-0 w-4 h-full finish-line z-20"></div>
+                            ${buoysHTML}
+                            <div id="boat-${index}" class="boat absolute left-0 top-1/2 transform -translate-y-1/2 text-2xl z-30" style="transform: translateX(0px) translateY(-50%);">
+                                ${boat.emoji}
+                            </div>
+                            <div class="absolute bottom-1 left-2 text-xs text-white font-bold z-10">${t.start}</div>
+                            <div class="absolute bottom-1 right-6 text-xs text-white font-bold z-10">${t.finish}</div>
+                        </div>
+                    `;
+                    this.raceTrack.appendChild(trackDiv);
+                });
+            }
+            
+            moveBoat(boatIndex) {
+                if (this.raceFinished || this.boats[boatIndex].position >= this.finishDistance) {
+                    return;
+                }
+                
+                // Move boat 1 step forward
+                this.boats[boatIndex].position = Math.min(this.boats[boatIndex].position + 1, this.finishDistance);
+                
+                this.updateBoatDisplay(boatIndex);
+                
+                // Check for winner
+                if (this.boats[boatIndex].position >= this.finishDistance) {
+                    this.showWinner(boatIndex);
+                }
+            }
+            
+            updateBoatDisplay(boatIndex) {
+                const trackElement = this.raceTrack.querySelector('.water-wave');
+                if (!trackElement) return;
+                
+                const trackWidth = trackElement.offsetWidth - 60;
+                const boatElement = document.getElementById(`boat-${boatIndex}`);
+                const positionElement = document.getElementById(`pos-${boatIndex}`);
+                
+                if (boatElement && positionElement) {
+                    const newX = (this.boats[boatIndex].position / this.finishDistance) * trackWidth;
+                    boatElement.style.left = `${newX}px`;
+                    
+                    // Add speed boost animation
+                    boatElement.style.animationDuration = '0.5s';
+                    setTimeout(() => {
+                        boatElement.style.animationDuration = '2s';
+                    }, 500);
+                    
+                    positionElement.textContent = this.boats[boatIndex].position;
+                }
+            }
+            
+            showWinner(winnerIndex) {
+                this.raceFinished = true;
+                const winnerBoat = this.boats[winnerIndex];
+                const t = this.translations[this.currentLanguage];
+                
+                // Disable all boat buttons
+                const buttons = this.raceBoatButtons.querySelectorAll('button');
+                buttons.forEach(button => {
+                    button.disabled = true;
+                    button.classList.add('opacity-50', 'cursor-not-allowed');
+                });
+                
+                // Show winner content
+                this.winnerContent.innerHTML = `
+                    <div class="text-6xl mb-4">${winnerBoat.emoji}</div>
+                    <div class="text-2xl font-bold text-gray-800 mb-2">${winnerBoat.name}</div>
+                    <div class="text-lg text-gray-600 mb-4">${t.hasWon}</div>
+                    <div class="text-4xl mb-4">${t.congratulations}</div>
+                    <div class="text-xs text-gray-500 mt-4">Gemaakt door Dhr. Hermans</div>
+                `;
+                
+                // Show popup with fireworks
+                this.winnerPopup.classList.remove('hidden');
+                this.createFireworks();
+            }
+            
+            createFireworks() {
+                const container = this.winnerPopup.querySelector('.firework-container');
+                const colors = ['#ff6b6b', '#4ecdc4', '#45b7d1', '#96ceb4', '#ffeaa7', '#dda0dd', '#98d8c8'];
+                
+                // Create multiple firework bursts
+                for (let burst = 0; burst < 5; burst++) {
+                    setTimeout(() => {
+                        const centerX = Math.random() * container.offsetWidth;
+                        const centerY = Math.random() * container.offsetHeight;
+                        
+                        // Create particles for this burst
+                        for (let i = 0; i < 12; i++) {
+                            const firework = document.createElement('div');
+                            firework.className = 'firework';
+                            firework.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                            firework.style.left = centerX + 'px';
+                            firework.style.top = centerY + 'px';
+                            
+                            // Random direction
+                            const angle = (i / 12) * 2 * Math.PI;
+                            const distance = 50 + Math.random() * 50;
+                            const finalX = centerX + Math.cos(angle) * distance;
+                            const finalY = centerY + Math.sin(angle) * distance;
+                            
+                            firework.style.setProperty('--final-x', finalX + 'px');
+                            firework.style.setProperty('--final-y', finalY + 'px');
+                            
+                            container.appendChild(firework);
+                            
+                            // Remove after animation
+                            setTimeout(() => {
+                                if (firework.parentNode) {
+                                    firework.parentNode.removeChild(firework);
+                                }
+                            }, 1000);
+                        }
+                    }, burst * 300);
+                }
+            }
+            
+            backToStart() {
+                // Hide winner popup
+                this.winnerPopup.classList.add('hidden');
+                
+                // Hide race screen
+                this.raceScreen.classList.add('hidden');
+                this.raceScreen.classList.remove('flex');
+                
+                // Show start screen
+                this.startScreen.classList.remove('hidden');
+                
+                // Reset boats
+                this.boats = [];
+                this.raceFinished = false;
+                
+                // Clear fireworks
+                const container = this.winnerPopup.querySelector('.firework-container');
+                container.innerHTML = '';
+            }
+        }
+        
+        // Enhanced firework animation
+        const style = document.createElement('style');
+        style.textContent = `
+            .firework {
+                animation: firework-burst 1s ease-out forwards;
+            }
+            
+            @keyframes firework-burst {
+                0% {
+                    transform: translate(0, 0) scale(0);
+                    opacity: 1;
+                }
+                50% {
+                    transform: translate(calc(var(--final-x, 0px) - 50%), calc(var(--final-y, 0px) - 50%)) scale(1);
+                    opacity: 1;
+                }
+                100% {
+                    transform: translate(calc(var(--final-x, 0px) - 50%), calc(var(--final-y, 0px) - 50%)) scale(0);
+                    opacity: 0;
+                }
+            }
+        `;
+        document.head.appendChild(style);
+        
+        // Initialize the game and make it globally accessible
+        window.boatRace = new BoatRace();
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9941905567923036',t:'MTc2MTM5MzczNC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
